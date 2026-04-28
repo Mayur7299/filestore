@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FileStore — Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f1117; --surface: #1a1d27; --border: #2a2d3a;
+      --accent: #5b6af5; --accent-hover: #7080ff; --danger: #e05252;
+      --text: #e8eaf0; --muted: #8a8fa8; --success: #4caf7d;
+      --font: 'DM Sans', system-ui, sans-serif;
+    }
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700&family=DM+Mono:wght@400&display=swap');
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; min-height: 100vh; }
+
+    /* ── Nav ── */
+    nav { display: flex; align-items: center; justify-content: space-between;
+          padding: 0 2rem; height: 60px; border-bottom: 1px solid var(--border);
+          background: var(--surface); position: sticky; top: 0; z-index: 10; }
+    .logo { font-size: 1.15rem; font-weight: 700; letter-spacing: -.5px; color: var(--accent); }
+    .logo span { color: var(--text); }
+    .nav-right { display: flex; align-items: center; gap: 1.2rem; }
+    .nav-right a { color: var(--muted); text-decoration: none; font-size: .875rem; transition: color .15s; }
+    .nav-right a:hover { color: var(--text); }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent);
+              display: flex; align-items: center; justify-content: center;
+              font-weight: 700; font-size: .8rem; color: #fff; }
+
+    /* ── Page ── */
+    main { max-width: 900px; margin: 0 auto; padding: 2.5rem 1.5rem; }
+
+    /* ── Stats row ── */
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2.5rem; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+                 padding: 1.25rem 1.5rem; }
+    .stat-card .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .5rem; }
+    .stat-card .value { font-size: 1.75rem; font-weight: 700; }
+
+    /* ── Upload zone ── */
+    .upload-zone { border: 2px dashed var(--border); border-radius: 16px; padding: 2.5rem;
+                   text-align: center; transition: border-color .2s, background .2s; cursor: pointer;
+                   background: var(--surface); margin-bottom: 2.5rem; }
+    .upload-zone.drag-over { border-color: var(--accent); background: rgba(91,106,245,.06); }
+    .upload-zone .icon { font-size: 2.5rem; margin-bottom: .75rem; }
+    .upload-zone h3 { font-size: 1rem; font-weight: 500; margin-bottom: .35rem; }
+    .upload-zone p { font-size: .825rem; color: var(--muted); }
+    #file-input { display: none; }
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem 1.1rem;
+           border-radius: 8px; border: none; cursor: pointer; font-family: var(--font);
+           font-size: .875rem; font-weight: 500; transition: all .15s; text-decoration: none; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); font-size: .8rem; padding: .3rem .7rem; }
+    .btn-danger:hover { background: rgba(224,82,82,.08); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); font-size: .8rem; padding: .3rem .7rem; }
+    .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+    /* ── Progress bar ── */
+    #upload-progress { display: none; background: var(--surface); border: 1px solid var(--border);
+                       border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+    .progress-bar-wrap { background: var(--border); border-radius: 100px; height: 6px; margin-top: .6rem; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: var(--accent); border-radius: 100px; transition: width .15s; }
+    #upload-status { font-size: .85rem; color: var(--muted); }
+
+    /* ── File table ── */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    .section-header h2 { font-size: 1rem; font-weight: 600; }
+    .file-table { width: 100%; border-collapse: collapse; }
+    .file-table th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .07em;
+                     color: var(--muted); padding: .6rem 1rem; border-bottom: 1px solid var(--border); }
+    .file-table td { padding: .85rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .file-table tr:last-child td { border-bottom: none; }
+    .file-table tr:hover td { background: rgba(255,255,255,.02); }
+    .file-name { font-weight: 500; }
+    .file-meta { font-size: .8rem; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: .2rem; }
+    .badge { display: inline-block; padding: .2rem .55rem; border-radius: 6px; font-size: .72rem; font-weight: 500; }
+    .badge-image  { background: rgba(76,175,125,.15); color: #4caf7d; }
+    .badge-pdf    { background: rgba(255,152,0,.15);  color: #ff9800; }
+    .badge-video  { background: rgba(91,106,245,.15); color: #7080ff; }
+    .badge-audio  { background: rgba(233,30,99,.15);  color: #ff6090; }
+    .badge-other  { background: rgba(138,143,168,.15); color: var(--muted); }
+    .actions { display: flex; gap: .5rem; }
+    .empty-state { text-align: center; padding: 4rem 0; color: var(--muted); }
+    .empty-state .icon { font-size: 3rem; display: block; margin-bottom: 1rem; opacity: .4; }
+
+    /* ── Flash ── */
+    .flash { padding: .75rem 1.25rem; border-radius: 10px; margin-bottom: 1.5rem; font-size: .875rem; }
+    .flash-error { background: rgba(224,82,82,.12); border: 1px solid rgba(224,82,82,.3); color: #ff8080; }
+    .flash-success { background: rgba(76,175,125,.1); border: 1px solid rgba(76,175,125,.3); color: var(--success); }
+
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: 1fr; }
+      .file-table th:nth-child(3), .file-table td:nth-child(3),
+      .file-table th:nth-child(4), .file-table td:nth-child(4) { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">File<span>Store</span></div>
+  <div class="nav-right">
+    <span style="font-size:.875rem;color:var(--muted)">{{ username }}</span>
+    <div class="avatar">{{ username[0].upper() }}</div>
+    <a href="/logout">Sign out</a>
+  </div>
+</nav>
+
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="flash flash-{{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <!-- Stats -->
+  {% set total_files = files | length %}
+  {% set total_bytes = files | sum(attribute=2) %}
+  <div class="stats">
+    <div class="stat-card">
+      <div class="label">Total files</div>
+      <div class="value">{{ total_files }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Storage used</div>
+      <div class="value" id="total-size">{{ (total_bytes / 1048576) | round(1) }} MB</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Upload limit</div>
+      <div class="value">{{ max_mb }} MB</div>
+    </div>
+  </div>
+
+  <!-- Upload zone -->
+  <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <div class="icon">☁</div>
+    <h3>Drop files here or click to upload</h3>
+    <p>Up to {{ max_mb }} MB — images, PDFs, text, CSV, ZIP, JSON, MP4, MP3</p>
+    <input type="file" id="file-input" multiple
+           accept="image/*,.pdf,.txt,.csv,.zip,.json,.mp4,.mp3">
+  </div>
+
+  <!-- Progress -->
+  <div id="upload-progress">
+    <div id="upload-status">Uploading…</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- File list -->
+  <div class="section-header">
+    <h2>Your files</h2>
+  </div>
+
+  {% if files %}
+  <table class="file-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Type</th>
+        <th>Size</th>
+        <th>Uploaded</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="file-tbody">
+      {% for file in files %}
+      {% set fid, fname, fsize, ftype, fuploaded = file %}
+      <tr id="row-{{ fid }}">
+        <td>
+          <div class="file-name">{{ fname }}</div>
+          <div class="file-meta">{{ ftype }}</div>
+        </td>
+        <td>
+          {% if 'image' in (ftype or '') %}
+            <span class="badge badge-image">image</span>
+          {% elif 'pdf' in (ftype or '') %}
+            <span class="badge badge-pdf">pdf</span>
+          {% elif 'video' in (ftype or '') %}
+            <span class="badge badge-video">video</span>
+          {% elif 'audio' in (ftype or '') %}
+            <span class="badge badge-audio">audio</span>
+          {% else %}
+            <span class="badge badge-other">file</span>
+          {% endif %}
+        </td>
+        <td style="color:var(--muted);font-family:'DM Mono',monospace;font-size:.8rem">
+          {% if fsize > 1048576 %}{{ (fsize/1048576)|round(1) }} MB
+          {% elif fsize > 1024 %}{{ (fsize/1024)|round(1) }} KB
+          {% else %}{{ fsize }} B{% endif %}
+        </td>
+        <td style="color:var(--muted);font-size:.8rem">{{ fuploaded.strftime('%b %d, %Y') }}</td>
+        <td>
+          <div class="actions">
+            <a href="/download/{{ fid }}" class="btn btn-ghost">↓ Download</a>
+            <button class="btn btn-danger" onclick="deleteFile({{ fid }})">Delete</button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">
+    <span class="icon">📂</span>
+    No files yet. Upload your first file above.
+  </div>
+  {% endif %}
+</main>
+
+<script>
+const dropZone  = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const progress  = document.getElementById('upload-progress');
+const fill      = document.getElementById('progress-fill');
+const status    = document.getElementById('upload-status');
+
+['dragenter','dragover'].forEach(e => dropZone.addEventListener(e, ev => {
+  ev.preventDefault(); dropZone.classList.add('drag-over');
+}));
+['dragleave','drop'].forEach(e => dropZone.addEventListener(e, ev => {
+  ev.preventDefault(); dropZone.classList.remove('drag-over');
+}));
+dropZone.addEventListener('drop', ev => uploadFiles(ev.dataTransfer.files));
+fileInput.addEventListener('change', () => uploadFiles(fileInput.files));
+
+async function uploadFiles(fileList) {
+  for (const file of fileList) {
+    await uploadOne(file);
+  }
+  fileInput.value = '';
+}
+
+function uploadOne(file) {
+  return new Promise(resolve => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const xhr = new XMLHttpRequest();
+    progress.style.display = 'block';
+    status.textContent = `Uploading ${file.name}…`;
+    fill.style.width = '0%';
+
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable) {
+        const pct = Math.round(e.loaded / e.total * 100);
+        fill.style.width = pct + '%';
+        status.textContent = `Uploading ${file.name}… ${pct}%`;
+      }
+    };
+    xhr.onload = () => {
+      const res = JSON.parse(xhr.responseText);
+      if (xhr.status === 201) {
+        status.textContent = `✓ ${res.filename} uploaded`;
+        fill.style.width = '100%';
+        setTimeout(() => { progress.style.display = 'none'; location.reload(); }, 800);
+      } else {
+        status.textContent = `✗ ${res.error}`;
+        fill.style.background = '#e05252';
+        setTimeout(() => { progress.style.display = 'none'; fill.style.background = ''; }, 2500);
+      }
+      resolve();
+    };
+    xhr.onerror = () => { status.textContent = 'Network error'; resolve(); };
+    xhr.open('POST', '/upload');
+    xhr.send(fd);
+  });
+}
+
+async function deleteFile(id) {
+  if (!confirm('Delete this file permanently?')) return;
+  const res  = await fetch(`/delete/${id}`, { method: 'POST' });
+  const data = await res.json();
+  if (data.success) {
+    document.getElementById('row-' + id)?.remove();
+  } else {
+    alert('Delete failed: ' + data.error);
+  }
+}
+</script>
+</body>
+</html>
